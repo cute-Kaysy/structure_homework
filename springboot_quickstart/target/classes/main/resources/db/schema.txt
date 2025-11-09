@@ -1,0 +1,107 @@
+
+
+-- 创建数据库 (如果不存在)
+CREATE DATABASE IF NOT EXISTS `rbac_system_strict` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- 切换到数据库
+USE `rbac_system_strict`;
+
+-- ----------------------------
+-- 1. 用户表 (sys_user)
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_user`;
+CREATE TABLE `sys_user` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '用户ID，主键',
+  `username` VARCHAR(50) NOT NULL COMMENT '用户名，用于登录',
+  `password` VARCHAR(255) NOT NULL COMMENT '加密后的密码',
+  `nickname` VARCHAR(50) DEFAULT NULL COMMENT '用户昵称',
+  `email` VARCHAR(100) DEFAULT NULL COMMENT '用户邮箱',
+  `phone` VARCHAR(20) DEFAULT NULL COMMENT '手机号码',
+  `status` TINYINT(1) NOT NULL DEFAULT '1' COMMENT '账户状态：1-正常, 0-禁用',
+  `create_by` VARCHAR(50) DEFAULT '' COMMENT '创建者',
+  `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_by` VARCHAR(50) DEFAULT '' COMMENT '更新者',
+  `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `is_deleted` TINYINT(1) NOT NULL DEFAULT '0' COMMENT '逻辑删除标记：0-未删除, 1-已删除',
+  `remarks` VARCHAR(255) DEFAULT NULL COMMENT '备注信息',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`),
+  UNIQUE KEY `uk_email` (`email`),
+  UNIQUE KEY `uk_phone` (`phone`)
+) ENGINE=InnoDB AUTO_INCREMENT=1001 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统用户表';
+
+-- ----------------------------
+-- 2. 角色表 (sys_role)
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_role`;
+CREATE TABLE `sys_role` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '角色ID，主键',
+  `role_name` VARCHAR(50) NOT NULL COMMENT '角色名称',
+  `role_code` VARCHAR(50) NOT NULL COMMENT '角色编码，用于程序判断',
+  `parent_id` BIGINT DEFAULT NULL COMMENT '父角色ID，用于实现角色继承',
+  `description` VARCHAR(255) DEFAULT NULL COMMENT '角色描述',
+  `create_by` VARCHAR(50) DEFAULT '' COMMENT '创建者',
+  `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_by` VARCHAR(50) DEFAULT '' COMMENT '更新者',
+  `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `is_deleted` TINYINT(1) NOT NULL DEFAULT '0' COMMENT '逻辑删除标记：0-未删除, 1-已删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_role_code` (`role_code`),
+  KEY `idx_parent_id` (`parent_id`),
+  CONSTRAINT `fk_role_parent` FOREIGN KEY (`parent_id`) REFERENCES `sys_role` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=101 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统角色表';
+
+-- ----------------------------
+-- 3. 权限表 (sys_permission)
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_permission`;
+CREATE TABLE `sys_permission` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '权限ID，主键',
+  `permission_name` VARCHAR(50) NOT NULL COMMENT '权限名称',
+  `parent_id` BIGINT DEFAULT NULL COMMENT '父权限ID，用于构建权限菜单树',
+  `type` TINYINT(1) NOT NULL DEFAULT '1' COMMENT '权限类型：1-菜单, 2-按钮, 3-API接口',
+  `code` VARCHAR(100) DEFAULT NULL COMMENT '权限标识符，如：sys:user:add',
+  `path` VARCHAR(255) DEFAULT NULL COMMENT '路由地址',
+  `icon` VARCHAR(100) DEFAULT NULL COMMENT '菜单图标',
+  `sort_order` INT DEFAULT '0' COMMENT '排序值',
+  `create_by` VARCHAR(50) DEFAULT '' COMMENT '创建者',
+  `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_by` VARCHAR(50) DEFAULT '' COMMENT '更新者',
+  `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `is_deleted` TINYINT(1) NOT NULL DEFAULT '0' COMMENT '逻辑删除标记：0-未删除, 1-已删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_parent_id` (`parent_id`),
+  CONSTRAINT `fk_permission_parent` FOREIGN KEY (`parent_id`) REFERENCES `sys_permission` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=10001 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统权限表';
+
+-- ----------------------------
+-- 4. 用户-角色关联表 (sys_user_role)
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_user_role`;
+CREATE TABLE `sys_user_role` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id` BIGINT NOT NULL COMMENT '用户ID',
+  `role_id` BIGINT NOT NULL COMMENT '角色ID',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_role` (`user_id`, `role_id`),
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_role_id` (`role_id`),
+  CONSTRAINT `fk_ur_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_ur_role` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户与角色关联表';
+
+-- ----------------------------
+-- 5. 角色-权限关联表 (sys_role_permission)
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_role_permission`;
+CREATE TABLE `sys_role_permission` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `role_id` BIGINT NOT NULL COMMENT '角色ID',
+  `permission_id` BIGINT NOT NULL COMMENT '权限ID',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_role_permission` (`role_id`, `permission_id`),
+  KEY `idx_role_id` (`role_id`),
+  KEY `idx_permission_id` (`permission_id`),
+  CONSTRAINT `fk_rp_role` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_rp_permission` FOREIGN KEY (`permission_id`) REFERENCES `sys_permission` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色与权限关联表';
